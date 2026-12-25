@@ -1,7 +1,7 @@
 name: Floating keyboard preview
 on:
   push:
-    branches: [master, dev/floating-keyboard-1005]
+    branches: [master, dev/floating-original-package]
   workflow_dispatch:
 
 permissions:
@@ -9,8 +9,8 @@ permissions:
 
 env:
   BUILD_ABI: arm64-v8a
-  BUILD_VERSION_NAME: 0.1.3-floating.1
-  PREVIEW_APP_ID: com.nirlvy.fcitx5
+  BUILD_VERSION_NAME: 0.1.3-floating.2
+  EXPECTED_APP_ID: org.fcitx.fcitx5.android
 
 jobs:
   build:
@@ -35,14 +35,17 @@ jobs:
       - name: Test floating-keyboard geometry
         run: ./gradlew :app:testDebugUnitTest --tests '*.FloatingKeyboardGeometryTest'
       - name: Build unsigned release APKs
-        run: ./gradlew :app:assembleRelease :plugin:rime:assembleRelease
-      - name: Stage exactly the two unsigned APKs
+        run: ./gradlew :app:assembleRelease
+      - name: Stage and verify the original-package APK
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p unsigned
           cp app/build/outputs/apk/release/*-unsigned.apk unsigned/fcitx.apk
-          cp plugin/rime/build/outputs/apk/release/*-unsigned.apk unsigned/rime.apk
+          bt="$ANDROID_HOME/build-tools/36.1.0"
+          "$bt/aapt" dump badging unsigned/fcitx.apk | grep -F "package: name='$EXPECTED_APP_ID'"
+          "$bt/aapt" dump xmltree unsigned/fcitx.apk AndroidManifest.xml > "$RUNNER_TEMP/fcitx-manifest.txt"
+          grep -F 'org.fcitx.fcitx5.android.plugin.MANIFEST' "$RUNNER_TEMP/fcitx-manifest.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: unsigned-preview
@@ -76,32 +79,21 @@ jobs:
           printf '%s' "$SIGNING_STORE" | base64 -d > "$store"
           bt="$ANDROID_HOME/build-tools/36.1.0"
           mkdir -p signed
-          for app in fcitx rime; do
-            if [[ "$app" == fcitx ]]; then
-              package="$PREVIEW_APP_ID"
-              output="signed/Fcitx5-$BUILD_VERSION_NAME-arm64.apk"
-            else
-              package="$PREVIEW_APP_ID.plugin.rime"
-              output="signed/Fcitx5-Rime-$BUILD_VERSION_NAME-arm64.apk"
-            fi
-            "$bt/zipalign" -P 16 -f 4 "unsigned/$app.apk" "$RUNNER_TEMP/$app-aligned.apk"
-            "$bt/apksigner" sign --ks "$store" --ks-type PKCS12 --ks-key-alias nirlvy --ks-pass env:SIGNING_PASSWORD --out "$output" "$RUNNER_TEMP/$app-aligned.apk"
-            "$bt/zipalign" -P 16 -c 4 "$output"
-            "$bt/apksigner" verify --verbose --print-certs "$output" > "$RUNNER_TEMP/$app-verify.txt"
-            grep -iF "certificate SHA-256 digest: $EXPECTED_FINGERPRINT" "$RUNNER_TEMP/$app-verify.txt"
-            "$bt/aapt" dump badging "$output" > "$RUNNER_TEMP/$app-badging.txt"
-            grep -F "package: name='$package'" "$RUNNER_TEMP/$app-badging.txt" | grep -F "versionName='$BUILD_VERSION_NAME'"
-            grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/$app-badging.txt"
-            if grep -Fq 'application-debuggable' "$RUNNER_TEMP/$app-badging.txt"; then echo "Unexpected debuggable APK: $app" >&2; exit 1; fi
-          done
+          app=fcitx
+          package="$EXPECTED_APP_ID"
+          output="signed/Fcitx5-$BUILD_VERSION_NAME-original-package-arm64.apk"
+          "$bt/zipalign" -P 16 -f 4 "unsigned/$app.apk" "$RUNNER_TEMP/$app-aligned.apk"
+          "$bt/apksigner" sign --ks "$store" --ks-type PKCS12 --ks-key-alias nirlvy --ks-pass env:SIGNING_PASSWORD --out "$output" "$RUNNER_TEMP/$app-aligned.apk"
+          "$bt/zipalign" -P 16 -c 4 "$output"
+          "$bt/apksigner" verify --verbose --print-certs "$output" > "$RUNNER_TEMP/$app-verify.txt"
+          grep -iF "certificate SHA-256 digest: $EXPECTED_FINGERPRINT" "$RUNNER_TEMP/$app-verify.txt"
+          "$bt/aapt" dump badging "$output" > "$RUNNER_TEMP/$app-badging.txt"
+          grep -F "package: name='$package'" "$RUNNER_TEMP/$app-badging.txt" | grep -F "versionName='$BUILD_VERSION_NAME'"
+          grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/$app-badging.txt"
+          if grep -Fq 'application-debuggable' "$RUNNER_TEMP/$app-badging.txt"; then echo "Unexpected debuggable APK: $app" >&2; exit 1; fi
           sha256sum signed/*.apk >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
-          path: signed/Fcitx5-0.1.3-floating.1-arm64.apk
-          archive: false
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          path: signed/Fcitx5-Rime-0.1.3-floating.1-arm64.apk
+          path: signed/Fcitx5-0.1.3-floating.2-original-package-arm64.apk
           archive: false
           if-no-files-found: error

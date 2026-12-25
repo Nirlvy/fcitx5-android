@@ -89,7 +89,7 @@ jobs:
             "$bt/aapt" dump badging "$output" > "$RUNNER_TEMP/$app-badging.txt"
             grep -F "package: name='$package'" "$RUNNER_TEMP/$app-badging.txt" | grep -F "versionName='$BUILD_VERSION_NAME'"
             grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/$app-badging.txt"
-            ! grep -F 'application-debuggable' "$RUNNER_TEMP/$app-badging.txt"
+            if grep -Fq 'application-debuggable' "$RUNNER_TEMP/$app-badging.txt"; then echo "Unexpected debuggable APK: $app" >&2; exit 1; fi
           done
           sha256sum signed/*.apk >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

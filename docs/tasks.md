@@ -20,3 +20,5 @@
 ## 已拒绝
 
 ## 已失败
+
+- CI run 51809930252 used a missing release unit-test task. Retry uses the upstream PR's debug test task with the 13 geometry tests, and builds the release APKs separately. The PR documents a pre-existing theme-serialization test failure outside this scope.

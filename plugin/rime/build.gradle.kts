@@ -11,7 +11,7 @@ android {
     namespace = "org.fcitx.fcitx5.android.plugin.rime"
 
     defaultConfig {
-        applicationId = "org.fcitx.fcitx5.android.plugin.rime"
+        applicationId = providers.environmentVariable("PREVIEW_APP_ID").map { "$it.plugin.rime" }.orElse("org.fcitx.fcitx5.android.plugin.rime").get()
 
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
@@ -29,7 +29,7 @@ android {
 
     buildTypes {
         release {
-            resValue("string", "app_name", "@string/app_name_release")
+            resValue("string", "app_name", if (providers.environmentVariable("PREVIEW_APP_ID").isPresent) "Fcitx5 Floating Preview (Rime)" else "@string/app_name_release")
             proguardFile("proguard-rules.pro")
         }
         debug {

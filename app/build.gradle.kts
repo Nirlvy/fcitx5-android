@@ -13,7 +13,7 @@ android {
     namespace = "org.fcitx.fcitx5.android"
 
     defaultConfig {
-        applicationId = "org.fcitx.fcitx5.android"
+        applicationId = providers.environmentVariable("PREVIEW_APP_ID").orElse("org.fcitx.fcitx5.android").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         @Suppress("UnstableApiUsage")
@@ -42,7 +42,7 @@ android {
         release {
             resValue("mipmap", "app_icon", "@mipmap/ic_launcher")
             resValue("mipmap", "app_icon_round", "@mipmap/ic_launcher_round")
-            resValue("string", "app_name", "@string/app_name_release")
+            resValue("string", "app_name", if (providers.environmentVariable("PREVIEW_APP_ID").isPresent) "Fcitx5 Floating Preview" else "@string/app_name_release")
             proguardFile("proguard-rules.pro")
         }
         debug {

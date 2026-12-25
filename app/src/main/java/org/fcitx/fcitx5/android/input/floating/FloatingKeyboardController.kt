@@ -30,8 +30,6 @@ internal class FloatingKeyboardController(
 ) {
 
     companion object {
-        private const val DEFAULT_WIDTH_PERCENT = 50
-        private const val MAX_HEIGHT_FRACTION = 0.82f
         // Ten keys across and four rows with space for secondary labels.
         private const val MIN_WIDTH_DP = 10 * 30
         private const val MIN_ROWS_HEIGHT_DP = 4 * 38
@@ -135,10 +133,11 @@ internal class FloatingKeyboardController(
 
     private fun restoreGeometry() {
         if (available.isEmpty) return
-        val widthPercent = prefs.floatingKeyboardWidthPercent.getValue()
-            .coerceIn(1, 100)
         val heightPercent = prefs.floatingKeyboardHeightPercent.getValue()
             .coerceIn(0, 100)
+        // Zero height denotes the default layout, including defaults saved by earlier versions.
+        val widthPercent = if (heightPercent == 0) FloatingKeyboardGeometry.DEFAULT_WIDTH_PERCENT else
+            prefs.floatingKeyboardWidthPercent.getValue().coerceIn(1, 100)
         val size = FloatingKeyboardGeometry.sizeFor(
             available.toBounds(),
             widthPercent,
@@ -146,7 +145,7 @@ internal class FloatingKeyboardController(
             portraitAspect,
             minWidthPx,
             minHeightPx,
-            MAX_HEIGHT_FRACTION
+            FloatingKeyboardGeometry.DEFAULT_MAX_HEIGHT_FRACTION
         )
         if (size.width <= 0 || size.height <= 0) return
         val pos = FloatingKeyboardGeometry.positionFor(
@@ -171,7 +170,7 @@ internal class FloatingKeyboardController(
             portraitAspect,
             minWidthPx,
             minHeightPx,
-            MAX_HEIGHT_FRACTION
+            FloatingKeyboardGeometry.DEFAULT_MAX_HEIGHT_FRACTION
         )
         val pos = FloatingKeyboardGeometry.clampPosition(
             available.toBounds(),
@@ -286,15 +285,15 @@ internal class FloatingKeyboardController(
         val bounds = available.toBounds()
         val size = FloatingKeyboardGeometry.sizeFor(
             bounds,
-            DEFAULT_WIDTH_PERCENT,
+            FloatingKeyboardGeometry.DEFAULT_WIDTH_PERCENT,
             0,
             portraitAspect,
             minWidthPx,
             minHeightPx,
-            MAX_HEIGHT_FRACTION
+            FloatingKeyboardGeometry.DEFAULT_MAX_HEIGHT_FRACTION
         )
         val pos = FloatingKeyboardGeometry.clampPosition(bounds, size, geometry.left, geometry.top)
-        prefs.floatingKeyboardWidthPercent.setValue(DEFAULT_WIDTH_PERCENT)
+        prefs.floatingKeyboardWidthPercent.setValue(FloatingKeyboardGeometry.DEFAULT_WIDTH_PERCENT)
         prefs.floatingKeyboardHeightPercent.setValue(0)
         geometry.set(pos.x, pos.y, pos.x + size.width, pos.y + size.height)
         persistPosition()

@@ -30,6 +30,8 @@ internal data class PointI(val x: Int, val y: Int)
 internal enum class Corner { TopLeft, TopRight, BottomLeft, BottomRight }
 
 internal object FloatingKeyboardGeometry {
+    const val DEFAULT_WIDTH_PERCENT = 42
+    const val DEFAULT_MAX_HEIGHT_FRACTION = 0.72f
 
     /**
      * Compute the floating keyboard size (including the toolbar) for the given available area.

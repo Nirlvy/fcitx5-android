@@ -18,6 +18,7 @@ import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.PopupMenu
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.InputFeedbacks
@@ -31,14 +32,12 @@ import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.imageView
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
-import splitties.views.imageResource
 import kotlin.math.abs
 
 /**
  * Decoration and interaction targets that live around the floating keyboard:
  * - the resize frame with four corner brackets (see [FloatingResizeFrame]),
- * - a footer integrated into the bottom of the keyboard card that contains the drag handle,
- * - a reset button in the same footer.
+ * - a slim footer with the drag handle and its long-press menu.
  *
  * All positions are absolute (from the left) so that the floating keyboard does not move when
  * the interface direction is RTL.
@@ -64,7 +63,7 @@ internal class FloatingKeyboardChrome(
     }
 
     companion object {
-        const val FOOTER_HEIGHT_DP = 36
+        const val FOOTER_HEIGHT_DP = 22
 
         const val FRAME_MARGIN_DP = 20
 
@@ -75,11 +74,10 @@ internal class FloatingKeyboardChrome(
     val frameMargin = ctx.dp(FRAME_MARGIN_DP)
 
     private val handleWidth = ctx.dp(96)
-    private val resetWidth = ctx.dp(44)
-    private val footerSidePadding = ctx.dp(10)
     private val footerHeight = ctx.dp(FOOTER_HEIGHT_DP)
 
     private val touchSlop = ViewConfiguration.get(ctx).scaledTouchSlop
+    private val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
     private val doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong()
     private val minFlingVelocity = ViewConfiguration.get(ctx).scaledMinimumFlingVelocity
     private val maxFlingVelocity = ViewConfiguration.get(ctx).scaledMaximumFlingVelocity
@@ -92,6 +90,9 @@ internal class FloatingKeyboardChrome(
     private var lastTapX = 0f
     private var lastTapY = 0f
     private var velocityTracker: VelocityTracker? = null
+    private var dragActive = false
+    private var handleMenu: PopupMenu? = null
+    private val openHandleMenu = Runnable { openMenuAfterHold() }
 
     private val disableAnimation by AppPrefs.getInstance().advanced.disableAnimation
     private val rippleColor = ColorStateList.valueOf(theme.keyPressHighlightColor)
@@ -107,7 +108,9 @@ internal class FloatingKeyboardChrome(
         View.OnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    handleMenu?.dismiss()
                     view.isPressed = true
+                    dragActive = true
                     moved = false
                     bracketsShown = false
                     downX = event.rawX
@@ -117,10 +120,13 @@ internal class FloatingKeyboardChrome(
                     velocityTracker = VelocityTracker.obtain()
                     addVelocityMovement(event)
                     listener.onStart(event.rawX, event.rawY)
+                    view.postDelayed(openHandleMenu, longPressTimeout)
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (!dragActive) return@OnTouchListener true
                     if (abs(event.rawX - downX) > touchSlop || abs(event.rawY - downY) > touchSlop) {
                         moved = true
+                        view.removeCallbacks(openHandleMenu)
                     }
                     if (moved && !bracketsShown) {
                         bracketsShown = true
@@ -130,9 +136,11 @@ internal class FloatingKeyboardChrome(
                     addVelocityMovement(event)
                     if (moved) listener.onMove(event.rawX, event.rawY)
                 }
+                MotionEvent.ACTION_POINTER_DOWN -> view.removeCallbacks(openHandleMenu)
                 MotionEvent.ACTION_UP -> {
-                    view.isPressed = false
-                    listener.onEnd()
+                    view.removeCallbacks(openHandleMenu)
+                    if (!dragActive) return@OnTouchListener true
+                    endHandleDrag()
                     addVelocityMovement(event)
                     val (vx, vy) = flingVelocity()
                     if (!disableAnimation && moved && (abs(vx) > minFlingVelocity || abs(vy) > minFlingVelocity)) {
@@ -148,8 +156,9 @@ internal class FloatingKeyboardChrome(
                     view.performClick()
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    view.isPressed = false
-                    listener.onEnd()
+                    view.removeCallbacks(openHandleMenu)
+                    endHandleDrag()
+                    lastTapTime = 0L
                     moved = false
                     bracketsShown = false
                     velocityTracker?.recycle()
@@ -160,6 +169,22 @@ internal class FloatingKeyboardChrome(
             }
             true
         }
+
+    private fun endHandleDrag() {
+        if (!dragActive) return
+        dragActive = false
+        dragHandle.isPressed = false
+        dragListener.onEnd()
+    }
+
+    private fun openMenuAfterHold() {
+        if (!dragActive || moved || !dragHandle.isShown) return
+        endHandleDrag()
+        lastTapTime = 0L
+        velocityTracker?.recycle()
+        velocityTracker = null
+        dragHandle.performLongClick()
+    }
 
     /**
      * VelocityTracker works on the event coordinates local to the view. The drag handle moves
@@ -217,9 +242,33 @@ internal class FloatingKeyboardChrome(
         background = InsetDrawable(GradientDrawable().apply {
             cornerRadius = ctx.dp(3).toFloat()
             setColor(theme.altKeyTextColor)
-        }, ctx.dp(20), ctx.dp(16), ctx.dp(20), ctx.dp(16))
+        }, ctx.dp(24), ctx.dp(9), ctx.dp(24), ctx.dp(9))
         foreground = footerRipple()
         setOnTouchListener(touchHandler(dragListener))
+        setOnLongClickListener { anchor ->
+            handleMenu?.dismiss()
+            handleMenu = PopupMenu(ctx, anchor).apply {
+                menu.add(R.string.reset_floating_keyboard).setOnMenuItemClickListener {
+                    onReset()
+                    true
+                }
+                setOnDismissListener { handleMenu = null }
+                show()
+            }
+            true
+        }
+        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                v.removeCallbacks(openHandleMenu)
+                v.isPressed = false
+                dragActive = false
+                lastTapTime = 0L
+                velocityTracker?.recycle()
+                velocityTracker = null
+                handleMenu?.dismiss()
+            }
+        })
         // activating the handle from an accessibility service docks the keyboard
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun performAccessibilityAction(
@@ -234,17 +283,6 @@ internal class FloatingKeyboardChrome(
         }
     }
 
-    val resetButton: ImageView = imageView {
-        imageResource = R.drawable.ic_baseline_settings_backup_restore_24
-        imageTintList = ColorStateList.valueOf(theme.altKeyTextColor)
-        scaleType = ImageView.ScaleType.FIT_CENTER
-        setPadding(ctx.dp(12), ctx.dp(8), ctx.dp(12), ctx.dp(8))
-        isFocusable = true
-        contentDescription = ctx.getString(R.string.reset_floating_keyboard)
-        background = footerRipple()
-        setOnClickListener { onReset() }
-    }
-
     override val root: FrameLayout = frameLayout {
         isMotionEventSplittingEnabled = false
         isClickable = false
@@ -252,24 +290,24 @@ internal class FloatingKeyboardChrome(
         // Must stay above the floating keyboard card, which has a 6dp elevation.
         elevation = ctx.dp(8).toFloat()
         add(dragHandle, lParams(handleWidth, footerHeight))
-        add(resetButton, lParams(resetWidth, footerHeight))
         add(resizeFrame, lParams(matchParent, matchParent))
     }
 
     var visible: Boolean
         get() = root.visibility == View.VISIBLE
         set(value) {
+            if (!value) {
+                dragHandle.removeCallbacks(openHandleMenu)
+                handleMenu?.dismiss()
+            }
             root.visibility = if (value) View.VISIBLE else View.GONE
         }
 
     fun positionTo(keyboard: Rect) {
         resizeFrame.target = keyboard
         val top = keyboard.bottom - footerHeight
-        val inset = footerSidePadding.coerceAtMost(keyboard.width() / 12)
-        val buttonWidth = resetWidth.coerceAtMost(keyboard.width() / 4)
-        val gripWidth = handleWidth.coerceAtMost(keyboard.width() - 2 * (buttonWidth + inset))
+        val gripWidth = handleWidth.coerceAtMost(keyboard.width())
         dragHandle.place(keyboard.centerX() - gripWidth / 2, top, gripWidth)
-        resetButton.place(keyboard.right - inset - buttonWidth, top, buttonWidth)
     }
 
     private fun View.place(left: Int, top: Int, targetWidth: Int) {

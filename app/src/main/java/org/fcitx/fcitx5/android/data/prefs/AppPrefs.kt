@@ -16,6 +16,7 @@ import org.fcitx.fcitx5.android.input.candidates.expanded.ExpandedCandidateStyle
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesMode
 import org.fcitx.fcitx5.android.input.candidates.floating.FloatingCandidatesOrientation
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateMode
+import org.fcitx.fcitx5.android.input.floating.FloatingKeyboardGeometry
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardHeightPercentBase
 import org.fcitx.fcitx5.android.input.keyboard.LangSwitchBehavior
 import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
@@ -47,7 +48,9 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val floatingKeyboardEnabled = bool("floating_keyboard_enabled", false)
         val floatingKeyboardXRatio = float("floating_keyboard_x_ratio", 0.5f)
         val floatingKeyboardYRatio = float("floating_keyboard_y_ratio", 1f)
-        val floatingKeyboardWidthPercent = int("floating_keyboard_width_percent", 50)
+        val floatingKeyboardWidthPercent = int(
+            "floating_keyboard_width_percent", FloatingKeyboardGeometry.DEFAULT_WIDTH_PERCENT
+        )
 
         /**
          * Height of the floating keyboard as a percentage of the movable area, or `0` to derive

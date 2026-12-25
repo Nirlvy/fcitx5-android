@@ -2,23 +2,34 @@
 
 ## 未发布
 
-- 本版目标：在 fork 集成上游 [PR #1005](https://github.com/fcitx5-android/fcitx5-android/pull/1005)，以独立包名交付横屏悬浮试用包。
-- 实际改动：保留 PR 原提交；合并时保留上游配置对象拷贝与 PR 的悬浮配置转发；CI 独立构建、签名并核验 ARM64 主程序与配套 Rime 插件。
-- 目标结果：源码合并已完成；CI 签名包与 HyperOS 实测待验证。
-- 验证与交付：静态检查通过。本轮真实构建、安装及游戏触控未验证。试用包和插件各有独立包名，原版和现有词库保持原位。
+- 本版目标：按用户要求，用上游原包名构建横屏悬浮主包，沿用原版插件识别规则。
+- 实际改动：ARM64 Actions 只打主包，保留仓库签名，增加 APK 原包名和插件发现标识检查。
+- 目标结果：等待 CI；原包名和独立签名的主包无法直接覆盖官方主包。
+- 验证与交付：等待构建和签名；原版插件加载和横屏交互仍待 HyperOS 真机验证。
+
+## 0.1.3-floating.1
+
+- 本版目标：合入上游 #1005，以独立包名交付可与官方主包并存的悬浮试用包。
+- 实际改动：保留原作者提交与两边配置处理；签名交付 ARM64 主包与配套 Rime。
+- 目标结果：悬浮试用主包已交付；真机插件列表显示无可用插件，独立包名与原版插件发现标识不同。
+- 验证与交付：[Actions](https://github.com/Nirlvy/fcitx5-android/actions/runs/51813219483) 几何测试、构建及验签通过。
 
 ## 待完善
 
+- 独立包名模式若重启维护，需要测试实际插件发现，而不仅是 APK 包名与签名。
+
 ## 待做
 
-- [ ] 核对 CI 构建与签名；验证 HyperOS 横屏下拖动、缩放、点击透传及竖屏恢复。
+- [ ] 核对原包名 APK 的构建和签名；复测原版插件加载、横屏拖动与缩放。
 
 ## 已完成
 
-- 合入 #1005 的悬浮键盘实现；保留原作者提交历史。
+- [PR #1](https://github.com/Nirlvy/fcitx5-android/pull/1) 合入上游悬浮键盘实现，保留原作者提交历史。
 
 ## 已拒绝
 
+- 本次不另打配套插件，目标是复用用户已经安装的原版插件。
+
 ## 已失败
 
-- CI run 51809930252 used a missing release unit-test task. Retry uses the upstream PR's debug test task with the 13 geometry tests, and builds the release APKs separately. The PR documents a pre-existing theme-serialization test failure outside this scope.
+- 旧构建 51809930252 使用不存在的测试任务；改用上游的 Debug 几何测试任务，Release 单独构建。

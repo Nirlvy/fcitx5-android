@@ -13,6 +13,26 @@ class FloatingKeyboardGeometryTest {
     private val landscape = Bounds(left = 24, top = 72, right = 2376, bottom = 1056)
 
     @Test
+    fun compactDefaultReducesFootprintWithoutCollapsingRows() {
+        val phone = Bounds(0, 0, 840, 380)
+        val old = FloatingKeyboardGeometry.sizeFor(phone, 50, 0, 1.5f, 300, 228, 0.82f)
+        val compact = FloatingKeyboardGeometry.sizeFor(
+            phone,
+            FloatingKeyboardGeometry.DEFAULT_WIDTH_PERCENT, 0, 1.5f, 300, 214,
+            FloatingKeyboardGeometry.DEFAULT_MAX_HEIGHT_FRACTION
+        )
+        assertEquals(SizeI(352, 234), compact)
+        assertTrue(compact.width < old.width)
+        assertTrue(compact.height < old.height)
+        val min = FloatingKeyboardGeometry.sizeFor(
+            Bounds(0, 0, 620, 220),
+            FloatingKeyboardGeometry.DEFAULT_WIDTH_PERCENT, 0, 2f, 300, 214,
+            FloatingKeyboardGeometry.DEFAULT_MAX_HEIGHT_FRACTION
+        )
+        assertEquals(SizeI(300, 214), min)
+    }
+
+    @Test
     fun sizeKeepsPortraitAspectRatio() {
         val size = FloatingKeyboardGeometry.sizeFor(
             landscape,

@@ -695,7 +695,6 @@ class InputView(
             addViewBounds(keyboardView, region)
             addViewBounds(preedit.ui.root, region)
             addViewBounds(floatingChrome.dragHandle, region)
-            addViewBounds(floatingChrome.resetButton, region)
             popup.collectVisibleBounds(region)
         }
         if (region.isEmpty) {
